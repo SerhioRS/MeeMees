@@ -118,36 +118,6 @@ export class QueueService {
         }
     }
 
-    private async notifyUser(userId: number, videoUrl: string, name: string): Promise<void> {
-        try {
-            // Сохраняем уведомление в Redis для отправки ботом
-            await this.redisService.set(`notification:${userId}`, JSON.stringify({
-                type: 'generation_success',
-                videoUrl: videoUrl,
-                name: name,
-                timestamp: new Date().toISOString()
-            }), 3600); // Храним 1 час
-
-            this.logger.log(`📱 Notification queued for user: ${userId}`);
-        } catch (error) {
-            this.logger.error(`Failed to queue notification for user ${userId}:`, error);
-        }
-    }
-
-    private async notifyUserError(userId: number, errorMessage: string): Promise<void> {
-        try {
-            await this.redisService.set(`notification:${userId}`, JSON.stringify({
-                type: 'generation_error',
-                errorMessage: errorMessage,
-                timestamp: new Date().toISOString()
-            }), 3600);
-
-            this.logger.log(`📱 Error notification queued for user: ${userId}`);
-        } catch (error) {
-            this.logger.error(`Failed to queue error notification for user ${userId}:`, error);
-        }
-    }
-
     private async returnQuotaToUser(userId: number): Promise<void> {
         try {
             // Здесь нужно вызвать API user-service для возврата квоты
@@ -181,5 +151,54 @@ export class QueueService {
             processing: this.isProcessing,
             stats: stats
         };
+    }
+
+    private async notifyUser(userId: number, videoUrl: string, name: string): Promise<void> {
+        try {
+            const notificationData = {
+                type: 'generation_success',
+                videoUrl: videoUrl,
+                name: name,
+                timestamp: new Date().toISOString()
+            };
+
+            const success = await this.redisService.setJson(
+                `notification:${userId}`,
+                notificationData,
+                3600
+            );
+
+            if (success) {
+                this.logger.log(`📱 Success notification queued for user: ${userId}`);
+            } else {
+                this.logger.error(`❌ Failed to queue notification for user: ${userId}`);
+            }
+        } catch (error) {
+            this.logger.error(`Failed to queue notification for user ${userId}:`, error);
+        }
+    }
+
+    private async notifyUserError(userId: number, errorMessage: string): Promise<void> {
+        try {
+            const notificationData = {
+                type: 'generation_error',
+                errorMessage: errorMessage,
+                timestamp: new Date().toISOString()
+            };
+
+            const success = await this.redisService.setJson(
+                `notification:${userId}`,
+                notificationData,
+                3600
+            );
+
+            if (success) {
+                this.logger.log(`📱 Error notification queued for user: ${userId}`);
+            } else {
+                this.logger.error(`❌ Failed to queue error notification for user: ${userId}`);
+            }
+        } catch (error) {
+            this.logger.error(`Failed to queue error notification for user ${userId}:`, error);
+        }
     }
 }

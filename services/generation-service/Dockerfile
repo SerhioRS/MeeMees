@@ -7,7 +7,7 @@ WORKDIR /app
 # Копируем package.json и package-lock.json (если есть)
 COPY package*.json ./
 
-# Устанавливаем зависимости с учетом peer-зависимостей
+# Устанавливаем зависимости с флагом для нестрогих peer-зависимостей
 RUN npm install --legacy-peer-deps
 
 # Копируем исходники

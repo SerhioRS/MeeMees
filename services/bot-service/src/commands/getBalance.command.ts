@@ -1,45 +1,65 @@
 import { ICommandInterface } from './iCommand.interface';
-import { UserService } from '../services/user.service';
-export class GetBalanceCommand implements ICommandInterface{
-    private readonly userService: UserService;
-    public constructor() {
-        this.userService = new UserService();
+import { Markup } from 'telegraf';
+import axios from 'axios';
+
+export class GetBalanceCommand implements ICommandInterface {
+    private readonly userServiceUrl: string;
+
+    constructor() {
+        this.userServiceUrl = process.env.USER_SERVICE_URL || 'http://user-service:3001';
     }
 
-    private async getUserBalance(telegramId: number){
-        try{
-            const balance = await this.userService.getUserBalance(telegramId);
-            return balance;
-        }catch (error){
-            return { freeQuota: 0, paidQuota: 0 };
-        }
-    }
-
-    private formatMessage(balance: {freeQuota: number, paidQuota: number}): string {
-        return `💰 Ваш баланс:\n\n` +
-                `🎁 Бесплатные генерации: ${balance.freeQuota}\n` +
-                `💎 Платные генерации: ${balance.paidQuota}\n\n`;
-    }
-
-   public async inject(ctx: any){
-        try{
+    public async inject(ctx: any): Promise<void> {
+        try {
             const telegramId = ctx.from?.id;
 
-            if(!telegramId){
+            if (!telegramId) {
                 await ctx.reply('❌ Не удалось определить ваш ID');
                 return;
             }
-            await ctx.sendChatAction('typing');
 
-            const balance = await this.getUserBalance(telegramId);
+            // Получаем баланс пользователя
+            const response = await axios.get(`${this.userServiceUrl}/users/${telegramId}/balance`);
+            const balance = response.data;
 
-            const message: string = this.formatMessage(balance);
+            const freeQuota = balance.freeQuota || 0;
+            const paidQuota = balance.paidQuota || 0;
+            const totalQuota = freeQuota + paidQuota;
 
-            await ctx.reply(message);
+            let message = `💰 Ваш баланс:\n\n`;
+            message += `🎁 Бесплатные генерации: ${freeQuota}\n`;
+            message += `💳 Платные генерации: ${paidQuota}\n`;
+            message += `📊 Всего доступно: ${totalQuota}\n\n`;
 
-        }catch (error){
-            console.log('Error in GetBalanceCommand:', error);
-            await ctx.reply('❌ Произошла ошибка при получении баланса. Попробуйте позже.');
+            if (totalQuota === 0) {
+                message += `❌ У вас нет доступных генераций.\n`;
+                message += `💳 Приобретите дополнительные, чтобы создавать видео.`;
+            } else if (totalQuota <= 3) {
+                message += `⚠️ Осталось мало генераций.\n`;
+                message += `💳 Рекомендуем пополнить баланс.`;
+            } else {
+                message += `✅ Отличный запас генераций!\n`;
+                message += `🎬 Создавайте больше крутых видео.`;
+            }
+
+            await ctx.reply(
+                message,
+                Markup.inlineKeyboard([
+                    [Markup.button.callback('💳 Купить генерации', 'buy_quota')],
+                    [Markup.button.callback('🎬 Создать видео', 'show_memes')],
+                    [Markup.button.callback('🏠 Главное меню', 'main_menu')]
+                ])
+            );
+
+        } catch (error) {
+            console.log('Error getting balance:', error);
+            await ctx.reply(
+                '❌ Не удалось получить информацию о балансе.',
+                Markup.inlineKeyboard([
+                    [Markup.button.callback('🔄 Попробовать снова', 'show_balance')],
+                    [Markup.button.callback('🏠 Главное меню', 'main_menu')]
+                ])
+            );
         }
     }
 }
