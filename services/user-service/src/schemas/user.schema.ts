@@ -39,6 +39,62 @@ export class User extends Document {
         earned: number;
     };
 
+    @Prop({
+        type: [
+            {
+                userId: { type: Number },
+                at: { type: Date, default: Date.now }
+            }
+        ],
+        default: []
+    })
+    referralEvents?: Array<{ userId: number; at: Date }>;
+
+    // Telegram expert referral system
+    @Prop()
+    referrerId?: number;
+
+    @Prop({
+        type: {
+            source: { type: String },
+            medium: { type: String },
+            campaign: { type: String },
+            content: { type: String },
+            term: { type: String }
+        },
+        default: {}
+    })
+    utm?: {
+        source?: string;
+        medium?: string;
+        campaign?: string;
+        content?: string;
+        term?: string;
+    };
+
+    @Prop({ default: false })
+    isExpert: boolean;
+
+    // Default commission percent for expert (e.g., 20 = 20%)
+    @Prop({ default: 0 })
+    commissionPercent: number;
+
+    @Prop({
+        type: {
+            totalEarnings: { type: Number, default: 0 },
+            totalPayouts: { type: Number, default: 0 }
+        },
+        default: {}
+    })
+    expert?: {
+        totalEarnings: number;
+        totalPayouts: number;
+    };
+
+    // Anti-abuse flags
+    @Prop({ default: false })
+    isBlocked?: boolean;
+
     @Prop({ default: Date.now })
     createdAt: Date;
 

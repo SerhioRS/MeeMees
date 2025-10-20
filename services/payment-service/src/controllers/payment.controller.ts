@@ -64,4 +64,22 @@ export class PaymentController {
 
         return { status: 'ok' };
     }
+
+    @Post('webhook/stars')
+    async telegramStarsWebhook(@Body() webhookData: any) {
+        // Expected minimal payload: { payment_id, status, stars_amount, user_id }
+        const { payment_id, status } = webhookData || {};
+
+        if (!payment_id) {
+            return { status: 'error', message: 'payment_id is required' };
+        }
+
+        if (status === 'success' || status === 'completed' || status === 'paid') {
+            await this.paymentService.updatePaymentStatus(payment_id, 'success', {});
+        } else if (status === 'failed' || status === 'cancelled') {
+            await this.paymentService.updatePaymentStatus(payment_id, 'failed', { errorMessage: status });
+        }
+
+        return { status: 'ok' };
+    }
 }

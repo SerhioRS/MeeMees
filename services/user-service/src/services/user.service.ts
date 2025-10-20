@@ -19,8 +19,15 @@ export class UserService {
             return existingUser.toObject() as unknown as IUser;
         }
 
+        const commissionPercent =
+            typeof userData.commissionPercent === 'number'
+                ? userData.commissionPercent
+                : parseInt(process.env.DEFAULT_EXPERT_COMMISSION || '20');
+
         const newUser = new this.userModel({
             ...userData,
+            isExpert: Boolean(userData.isExpert),
+            commissionPercent: isNaN(commissionPercent) ? 0 : commissionPercent,
             balance: {
                 freeQuota: parseInt(process.env.FREE_QUOTA || '1'),
                 paidQuota: 0
@@ -121,20 +128,111 @@ export class UserService {
         return updatedUser ? updatedUser.toObject() as unknown as IUser : null;
     }
 
-    async addReferral(telegramId: number): Promise<IUser> {
+    async addReferral(referrerId: number, referredUserId?: number): Promise<IUser> {
+        const now = new Date();
+        // Anti-abuse: limit to 10 referrals per hour and skip if referrer is blocked
+        const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
+        const referrer = await this.userModel.findOne({ telegramId: referrerId });
+        if (!referrer) return null as any;
+        if ((referrer as any).isBlocked) {
+            return referrer.toObject() as unknown as IUser;
+        }
+
+        const recent = (referrer as any).referralEvents?.filter((e: any) => e.at > oneHourAgo) || [];
+        if (recent.length >= 10) {
+            return referrer.toObject() as unknown as IUser;
+        }
+
+        // prevent duplicate referral accounting for the same referred user
+        if (referredUserId && (referrer as any).referralEvents?.some((e: any) => e.userId === referredUserId)) {
+            return referrer.toObject() as unknown as IUser;
+        }
+
         const updatedUser = await this.userModel.findOneAndUpdate(
-            { telegramId: telegramId },
+            { telegramId: referrerId },
             {
                 $inc: {
                     'referrals.count': 1,
                     'balance.freeQuota': 1,
                     'referrals.earned': 1
+                },
+                $push: {
+                    referralEvents: { userId: referredUserId ?? 0, at: now }
                 }
             },
             { new: true }
         );
 
-        return updatedUser ? updatedUser.toObject() as unknown as IUser : null;
+        return updatedUser ? (updatedUser.toObject() as unknown as IUser) : null;
+    }
+
+    async setReferrerAndUtm(
+        telegramId: number,
+        referrerId?: number,
+        utm?: { source?: string; medium?: string; campaign?: string; content?: string; term?: string }
+    ): Promise<IUser | null> {
+        const current = await this.userModel.findOne({ telegramId });
+        if (!current) return null as any;
+        const update: any = {};
+        // set once, avoid self-referral
+        if (referrerId && !current.referrerId && referrerId !== telegramId) {
+            update.referrerId = referrerId;
+        }
+        if (utm) {
+            update.utm = utm;
+        }
+
+        const updatedUser = await this.userModel.findOneAndUpdate(
+            { telegramId },
+            { $set: update },
+            { new: true }
+        );
+
+        return updatedUser ? (updatedUser.toObject() as unknown as IUser) : null;
+    }
+
+    async accrueExpertEarnings(telegramId: number, amount: number): Promise<IUser | null> {
+        const updatedUser = await this.userModel.findOneAndUpdate(
+            { telegramId },
+            { $inc: { 'expert.totalEarnings': amount } },
+            { new: true }
+        );
+        return updatedUser ? (updatedUser.toObject() as unknown as IUser) : null;
+    }
+
+    async accrueExpertPayout(telegramId: number, amount: number): Promise<IUser | null> {
+        const updatedUser = await this.userModel.findOneAndUpdate(
+            { telegramId },
+            { $inc: { 'expert.totalPayouts': amount } },
+            { new: true }
+        );
+        return updatedUser ? (updatedUser.toObject() as unknown as IUser) : null;
+    }
+
+    async setExpertProfile(
+        telegramId: number,
+        isExpert: boolean,
+        commissionPercent?: number
+    ): Promise<IUser | null> {
+        const update: any = { isExpert };
+        if (typeof commissionPercent === 'number') {
+            update.commissionPercent = commissionPercent;
+        }
+        const updatedUser = await this.userModel.findOneAndUpdate(
+            { telegramId },
+            { $set: update },
+            { new: true }
+        );
+        return updatedUser ? (updatedUser.toObject() as unknown as IUser) : null;
+    }
+
+    async setBlocked(telegramId: number, blocked: boolean): Promise<IUser | null> {
+        const updatedUser = await this.userModel.findOneAndUpdate(
+            { telegramId },
+            { $set: { isBlocked: blocked } },
+            { new: true }
+        );
+        return updatedUser ? (updatedUser.toObject() as unknown as IUser) : null;
     }
 
     async hasAvailableQuota(telegramId: number): Promise<boolean> {

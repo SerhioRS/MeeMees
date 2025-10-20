@@ -8,6 +8,16 @@ export interface IPayment {
     transactionHash?: string;
     errorMessage?: string;
     quotaAmount: number;
+    // Referral attribution
+    referrerId?: number;
+    commissionAmount?: number;
+    utm?: {
+        source?: string;
+        medium?: string;
+        campaign?: string;
+        content?: string;
+        term?: string;
+    };
     completedAt?: Date;
     createdAt: Date;
     updatedAt: Date;
@@ -19,6 +29,14 @@ export interface ICreatePayment {
     currency: string;
     paymentMethod: 'card' | 'crypto' | 'stars';
     quotaAmount: number;
+    referrerId?: number;
+    utm?: {
+        source?: string;
+        medium?: string;
+        campaign?: string;
+        content?: string;
+        term?: string;
+    };
 }
 
 export interface IPaymentResponse {

@@ -3,6 +3,17 @@ export interface IUser {
     username?: string;
     firstName?: string;
     lastName?: string;
+    referrerId?: number;
+    utm?: {
+        source?: string;
+        medium?: string;
+        campaign?: string;
+        content?: string;
+        term?: string;
+    };
+    isExpert?: boolean;
+    commissionPercent?: number;
+    isBlocked?: boolean;
     balance: {
         freeQuota: number;
         paidQuota: number;
@@ -20,6 +31,16 @@ export interface ICreateUser {
     username?: string;
     firstName?: string;
     lastName?: string;
+    referrerId?: number;
+    utm?: {
+        source?: string;
+        medium?: string;
+        campaign?: string;
+        content?: string;
+        term?: string;
+    };
+    isExpert?: boolean;
+    commissionPercent?: number;
 }
 
 export interface IUpdateBalance {

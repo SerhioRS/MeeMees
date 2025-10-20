@@ -14,6 +14,18 @@ export class PaymentService {
     ) {}
 
     async createPayment(paymentData: ICreatePayment): Promise<IPaymentResponse> {
+        // If no referrer passed, try to fetch from user-service
+        if (!paymentData.referrerId) {
+            try {
+                const axiosImport = await import('axios');
+                const axiosInstance = axiosImport.default;
+                const user = await axiosInstance.get(`http://user-service:3001/users/${paymentData.userId}`).then(r => r.data);
+                if (user?.referrerId) {
+                    (paymentData as any).referrerId = user.referrerId;
+                    (paymentData as any).utm = user.utm;
+                }
+            } catch (_) {}
+        }
         const payment = new this.paymentModel(paymentData);
         const savedPayment = await payment.save();
 
@@ -113,11 +125,12 @@ export class PaymentService {
     }
 
     private async createStarsPayment(payment: any): Promise<IPaymentResponse> {
-        // Telegram Stars - будет реализовано позже
+        // Telegram Stars payment: we expect client to pay via in-app Stars
+        // Here we only return metadata, and confirmation will arrive via webhook
         return {
             paymentId: payment._id.toString(),
             amount: payment.amount,
-            currency: payment.currency,
+            currency: 'stars',
             expiresAt: new Date(Date.now() + 30 * 60 * 1000)
         };
     }
@@ -134,13 +147,19 @@ export class PaymentService {
             updateData.errorMessage = externalData.errorMessage;
         }
 
-        const updatedPayment = await this.paymentModel.findByIdAndUpdate(
+        let updatedPayment = await this.paymentModel.findByIdAndUpdate(
             paymentId,
             updateData,
             { new: true }
         );
 
         if (updatedPayment && status === 'success') {
+            // calculate commission if applicable
+            try {
+                updatedPayment = await this.calculateAndPersistCommission(updatedPayment);
+            } catch (e) {
+                this.logger.error('Failed to compute commission: ' + (e as any)?.message);
+            }
             // Отправляем уведомление о успешной оплате через RabbitMQ
             await this.notifyPaymentSuccess(updatedPayment);
         }
@@ -148,10 +167,52 @@ export class PaymentService {
         return updatedPayment ? updatedPayment.toObject() as unknown as IPayment : null;
     }
 
+    private async calculateAndPersistCommission(paymentDoc: any): Promise<any> {
+        if (!paymentDoc?.referrerId) return paymentDoc;
+        try {
+            const axiosImport = await import('axios');
+            const axiosInstance = axiosImport.default;
+            const refUser = await axiosInstance.get(`http://user-service:3001/users/${paymentDoc.referrerId}`).then(r => r.data);
+            const percent = Number(refUser?.commissionPercent ?? process.env.DEFAULT_EXPERT_COMMISSION ?? 20);
+            const commission = Math.round((paymentDoc.amount * (percent / 100)) * 100) / 100;
+            const updated = await this.paymentModel.findByIdAndUpdate(
+                paymentDoc._id,
+                { $set: { commissionAmount: commission } },
+                { new: true }
+            );
+            // accrue earnings to expert
+            await axiosInstance.post(`http://user-service:3001/users/${paymentDoc.referrerId}/expert/earnings/accrue`, {
+                amount: commission
+            });
+            return updated ?? paymentDoc;
+        } catch (e) {
+            this.logger.error('Commission accrual failed: ' + (e as any)?.message);
+            return paymentDoc;
+        }
+    }
+
     private async notifyPaymentSuccess(payment: any): Promise<void> {
-        // Отправляем сообщение в RabbitMQ для обновления баланса пользователя
-        // Это будет реализовано с RabbitMQ
-        this.logger.log(`Payment successful: ${payment._id}, user: ${payment.userId}, quota: ${payment.quotaAmount}`);
+        // In a real setup we would publish an event; for now, call user-service directly
+        try {
+            const axiosImport = await import('axios');
+            const axiosInstance = axiosImport.default;
+            await axiosInstance.post(`http://user-service:3001/users/${payment.userId}/quota/paid/add`, {
+                amount: payment.quotaAmount
+            });
+            // If payment has referrer, accrue expert earnings
+            if (payment.referrerId && payment.amount) {
+                const commissionPercent = parseInt(process.env.DEFAULT_EXPERT_COMMISSION || '20', 10);
+                const commission = Math.round((payment.amount * (commissionPercent / 100)) * 100) / 100;
+                try {
+                    await axiosInstance.put(`http://user-service:3001/users/${payment.referrerId}/balance`, {});
+                } catch (_) {}
+                // naive: store earning via a sidecar endpoint if exists; otherwise, log
+                this.logger.log(`Expert commission accrued: ${commission} for referrer ${payment.referrerId}`);
+            }
+            this.logger.log(`Payment successful: ${payment._id}, user: ${payment.userId}, quota: ${payment.quotaAmount}`);
+        } catch (err: any) {
+            this.logger.error(`Failed to notify user-service about payment success: ${err.message}`);
+        }
     }
 
     async getPaymentById(paymentId: string): Promise<IPayment | null> {

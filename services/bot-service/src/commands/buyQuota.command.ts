@@ -15,16 +15,24 @@ export class BuyQuotaCommand implements ICommandInterface {
             await ctx.sendChatAction('typing');
 
             const message = `💳 Покупка видео-генераций\n\n` +
-                `Выберите способ оплаты:\n\n` +
-                `💎 1 генерация - 299₽\n` +
-                `💎 10 генераций - 2,499₽ (скидка 17%)\n` +
-                `💎 100 генераций - 19,999₽ (скидка 33%)\n\n` +
+                `Выберите пакет и способ оплаты:\n\n` +
+                `💎 1 генерация\n` +
+                `💎 10 генераций (скидка)\n` +
+                `💎 100 генераций (скидка)\n` +
+                `💎 300 генераций (макс. скидка)\n\n` +
                 `После оплаты генерации будут добавлены в ваш баланс автоматически.`;
 
             const keyboard = [
-                [Markup.button.callback('💳 Банковская карта', 'payment_card')],
-                [Markup.button.callback('₿ Криптовалюта', 'payment_crypto')],
-                [Markup.button.callback('⭐ Telegram Stars', 'payment_stars')],
+                [
+                    Markup.button.callback('1 ген', 'payment_stars_pkg_1'),
+                    Markup.button.callback('10 ген', 'payment_stars_pkg_10')
+                ],
+                [
+                    Markup.button.callback('100 ген', 'payment_stars_pkg_100'),
+                    Markup.button.callback('300 ген', 'payment_stars_pkg_300')
+                ],
+                [Markup.button.callback('💳 Карта', 'payment_card')],
+                [Markup.button.callback('₿ Крипто', 'payment_crypto')],
                 [Markup.button.callback('🏠 Главное меню', 'main_menu')]
             ];
 
