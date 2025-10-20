@@ -14,7 +14,14 @@ export class ReferralCommand implements ICommandInterface {
 
             await ctx.sendChatAction('typing');
 
-            const referralLink = `https://t.me/${process.env.BOT_USERNAME || 'MeemMeeDemonstration_bot'}?start=ref_${telegramId}`;
+            const utm = {
+                source: process.env.REF_UTM_SOURCE || 'tg-bot',
+                campaign: process.env.REF_UTM_CAMPAIGN || 'default',
+                medium: process.env.REF_UTM_MEDIUM || 'organic'
+            };
+            const utmEncoded = Buffer.from(JSON.stringify(utm)).toString('base64');
+            const payload = `ref_${telegramId}__utm_${utmEncoded}`;
+            const referralLink = `https://t.me/${process.env.BOT_USERNAME || 'MeemMeeDemonstration_bot'}?start=${payload}`;
             
             const message = `👥 Приведи друга за бонус\n\n` +
                 `🎁 Приведите друга и получите:\n` +

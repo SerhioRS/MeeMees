@@ -52,8 +52,51 @@ export class UserController {
     }
 
     @Post(':telegramId/referral')
-    async addReferral(@Param('telegramId') telegramId: string) {
-        return await this.userService.addReferral(parseInt(telegramId));
+    async addReferral(
+        @Param('telegramId') telegramId: string,
+        @Body() body?: { referredUserId?: number }
+    ) {
+        return await this.userService.addReferral(parseInt(telegramId), body?.referredUserId);
+    }
+
+    @Put(':telegramId/referrer')
+    async setReferrerAndUtm(
+        @Param('telegramId') telegramId: string,
+        @Body() body: { referrerId?: number; utm?: { source?: string; medium?: string; campaign?: string; content?: string; term?: string } }
+    ) {
+        return await this.userService.setReferrerAndUtm(parseInt(telegramId), body.referrerId, body.utm);
+    }
+
+    @Post(':telegramId/expert/earnings/accrue')
+    async accrueExpertEarnings(
+        @Param('telegramId') telegramId: string,
+        @Body() body: { amount: number }
+    ) {
+        return await this.userService.accrueExpertEarnings(parseInt(telegramId), body.amount);
+    }
+
+    @Post(':telegramId/expert/payouts/accrue')
+    async accrueExpertPayouts(
+        @Param('telegramId') telegramId: string,
+        @Body() body: { amount: number }
+    ) {
+        return await this.userService.accrueExpertPayout(parseInt(telegramId), body.amount);
+    }
+
+    @Put(':telegramId/expert')
+    async setExpertProfile(
+        @Param('telegramId') telegramId: string,
+        @Body() body: { isExpert: boolean; commissionPercent?: number }
+    ) {
+        return await this.userService.setExpertProfile(parseInt(telegramId), body.isExpert, body.commissionPercent);
+    }
+
+    @Put(':telegramId/blocked')
+    async setBlocked(
+        @Param('telegramId') telegramId: string,
+        @Body() body: { blocked: boolean }
+    ) {
+        return await this.userService.setBlocked(parseInt(telegramId), body.blocked);
     }
 
     @Post(':telegramId/quota/free/add')

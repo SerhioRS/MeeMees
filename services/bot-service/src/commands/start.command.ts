@@ -62,11 +62,22 @@ export class StartCommand implements ICommandInterface  {
             const startPayload = ctx.startPayload;
             
             if (startPayload && startPayload.startsWith('ref_')) {
-                const referrerId = parseInt(startPayload.replace('ref_', ''));
+                const rest = startPayload.replace('ref_', '');
+                const parts = rest.split('__utm_');
+                const refIdStr = parts[0];
+                let utm: any = undefined;
+                if (parts[1]) {
+                    try {
+                        utm = JSON.parse(Buffer.from(parts[1], 'base64').toString('utf-8'));
+                    } catch (_) {}
+                }
+                const referrerId = parseInt(refIdStr);
                 const currentUserId = ctx.from.id;
 
-                if (referrerId !== currentUserId) {
+                if (referrerId && referrerId !== currentUserId) {
                     await this.processReferral(referrerId, currentUserId);
+                    // persist attribution on user-profile
+                    await this.userService.setReferrerAndUtm(currentUserId, referrerId, utm);
                 }
             }
         } catch (error) {
@@ -77,7 +88,7 @@ export class StartCommand implements ICommandInterface  {
     private async processReferral(referrerId: number, newUserId: number): Promise<void> {
         try {
             // Даем бонус рефереру
-            await this.userService.addReferral(referrerId);
+            await this.userService.addReferral(referrerId, newUserId);
             
             // Даем бесплатную генерацию новому пользователю
             await this.userService.addFreeQuota(newUserId, 1);

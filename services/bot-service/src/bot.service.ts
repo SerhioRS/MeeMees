@@ -6,12 +6,18 @@ import {BuyQuotaCommand} from './commands/buyQuota.command'
 import {ReferralCommand} from './commands/referral.command'
 import {AboutCommand} from './commands/about.command'
 import {GenerateMemeCommand} from './commands/generateMeme.command'
+import { PaymentClientService, calculatePackagePrice } from './services/payment.service'
+import { UserService as UserApi } from './services/user.service'
 export class BotService {
     private bot: Telegraf;
     private commands: any;
+    private paymentClient: PaymentClientService;
+    private userApi: UserApi;
 
     constructor() {
         this.bot = new Telegraf(process.env.BOT_TOKEN);
+        this.paymentClient = new PaymentClientService();
+        this.userApi = new UserApi();
         this.commands = [
             {
                 command: 'show_balance',
@@ -64,6 +70,35 @@ export class BotService {
         this.bot.action(/^payment_/, async (ctx) => {
             await ctx.answerCbQuery();
             await (new BuyQuotaCommand()).inject(ctx);
+        });
+
+        // Stars package selection
+        this.bot.action(/^payment_stars_pkg_/, async (ctx) => {
+            await ctx.answerCbQuery();
+            const data = (ctx.callbackQuery as any).data;
+            const qty = parseInt(data.replace('payment_stars_pkg_', ''));
+            const amountStarsPerGen = parseInt(process.env.STARS_PER_GEN || '100', 10);
+            const discounts: Record<number, number> = { 10: 0.17, 100: 0.33, 300: 0.4 };
+            const discount = discounts[qty] || 0;
+            const stars = Math.round(amountStarsPerGen * qty * (1 - discount));
+            const userId = ctx.from?.id;
+            try {
+                const user = await this.userApi.getUser(userId);
+                const payment = await this.paymentClient.createPayment({
+                    userId,
+                    amount: stars,
+                    currency: 'stars',
+                    paymentMethod: 'stars',
+                    quotaAmount: qty,
+                    referrerId: user?.referrerId,
+                    utm: user?.utm,
+                });
+                await ctx.reply(
+                    `⭐ Оформление покупки\n\nПакет: ${qty} генераций\nСтоимость: ${stars} Stars\n\nID оплаты: ${payment.paymentId}\nПосле оплаты через Telegram Stars дождитесь подтверждения.`,
+                );
+            } catch (e) {
+                await ctx.reply('❌ Не удалось создать оплату. Попробуйте позже.');
+            }
         });
 
         // Обработчик для выбора пола
