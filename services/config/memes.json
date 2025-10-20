@@ -1,0 +1,25 @@
+{
+  "memes": [
+    {
+      "id": "mama-taxi",
+      "name": "Мама, вызывай такси",
+      "prompt": "Create a funny meme video with text 'Mom, call a taxi' featuring a ${gender} character named ${name} in a humorous situation",
+      "coverImage": "https://example.com/mama-taxi-cover.jpg",
+      "status": "active"
+    },
+    {
+      "id": "cola-pepsi",
+      "name": "Кола-Пепси",
+      "prompt": "Generate a meme video about Cola vs Pepsi choice with ${name} as ${gender} character in a dilemma situation",
+      "coverImage": "https://example.com/cola-pepsi-cover.jpg",
+      "status": "active"
+    },
+    {
+      "id": "228",
+      "name": "228",
+      "prompt": "Create viral meme video with number 228 reference",
+      "coverImage": "https://example.com/228-cover.jpg",
+      "status": "soon"
+    }
+  ]
+}
