@@ -8,37 +8,87 @@ export class UserService {
     }
 
     public async createUser(userData: ICreateUser): Promise<IUser> {
-        const newUser = await axios.post(this.userApi, userData)
-            .then((result)=>{return result.data})
-            .catch((ex)=>{
-                console.log('error:\n>> ', ex.message);
-            });
-        return newUser
-    }
-
-    public async getUserBalance(telegramId: number){
-        const balance = await axios.get(`${this.userApi}/${telegramId}/balance`)
-            .then((res) => { return res.data })
-            .catch((ex) => {
-                return { freeQuota: 0, paidQuota: 0 };
-            })
-
-        return balance;
-    }
-
-    public async addReferral(telegramId: number): Promise<void> {
         try {
-            await axios.post(`${this.userApi}/${telegramId}/referral`);
-        } catch (error) {
-            console.log('Error adding referral:', error);
+            const response = await axios.post(this.userApi, userData);
+            return response.data;
+        } catch (error: any) {
+            console.log('Error creating user:', error.message);
+            throw error;
+        }
+    }
+
+    // ДОБАВЛЯЕМ НЕДОСТАЮЩИЙ МЕТОД
+    public async getUser(telegramId: number): Promise<IUser | null> {
+        try {
+            const response = await axios.get(`${this.userApi}/${telegramId}`);
+            return response.data;
+        } catch (error: any) {
+            console.log('Error getting user:', error.message);
+            return null;
+        }
+    }
+
+    public async getUserBalance(telegramId: number): Promise<{ freeQuota: number; paidQuota: number }> {
+        try {
+            const response = await axios.get(`${this.userApi}/${telegramId}/balance`);
+            return response.data;
+        } catch (error: any) {
+            console.log('Error getting user balance:', error.message);
+            return { freeQuota: 0, paidQuota: 0 };
+        }
+    }
+
+    public async addReferral(referrerId: number, referredUserId: number): Promise<{success: boolean, message: string}> {
+        try {
+            const response = await axios.post(
+                `${this.userApi}/referral/${referrerId}/${referredUserId}`
+            );
+            return response.data;
+        } catch (error: any) {
+            console.log('Error adding referral:', error.response?.data || error.message);
+            return {
+                success: false,
+                message: error.response?.data?.message || 'Failed to add referral'
+            };
         }
     }
 
     public async addFreeQuota(telegramId: number, amount: number = 1): Promise<void> {
         try {
             await axios.post(`${this.userApi}/${telegramId}/add-free-quota`, { amount });
-        } catch (error) {
-            console.log('Error adding free quota:', error);
+        } catch (error: any) {
+            console.log('Error adding free quota:', error.message);
+        }
+    }
+
+    // ДОБАВЛЯЕМ ДОПОЛНИТЕЛЬНЫЕ МЕТОДЫ ДЛЯ ПОЛНОТЫ
+    public async useFreeQuota(telegramId: number): Promise<boolean> {
+        try {
+            const response = await axios.post(`${this.userApi}/${telegramId}/quota/free/use`);
+            return response.data.success;
+        } catch (error: any) {
+            console.log('Error using free quota:', error.message);
+            return false;
+        }
+    }
+
+    public async usePaidQuota(telegramId: number): Promise<boolean> {
+        try {
+            const response = await axios.post(`${this.userApi}/${telegramId}/quota/paid/use`);
+            return response.data.success;
+        } catch (error: any) {
+            console.log('Error using paid quota:', error.message);
+            return false;
+        }
+    }
+
+    public async hasAvailableQuota(telegramId: number): Promise<boolean> {
+        try {
+            const response = await axios.get(`${this.userApi}/${telegramId}/quota/check`);
+            return response.data.hasQuota;
+        } catch (error: any) {
+            console.log('Error checking quota:', error.message);
+            return false;
         }
     }
 }

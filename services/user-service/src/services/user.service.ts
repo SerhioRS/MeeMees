@@ -121,20 +121,115 @@ export class UserService {
         return updatedUser ? updatedUser.toObject() as unknown as IUser : null;
     }
 
-    async addReferral(telegramId: number): Promise<IUser> {
-        const updatedUser = await this.userModel.findOneAndUpdate(
-            { telegramId: telegramId },
-            {
-                $inc: {
-                    'referrals.count': 1,
-                    'balance.freeQuota': 1,
-                    'referrals.earned': 1
-                }
-            },
-            { new: true }
-        );
+    private async checkExistingReferral(referrerId: number, referredUserId: number): Promise<boolean> {
+        const referrer = await this.userModel.findOne({
+            telegramId: referrerId,
+            'referrals.referredUsers': referredUserId
+        });
+        return !!referrer;
+    }
 
-        return updatedUser ? updatedUser.toObject() as unknown as IUser : null;
+    private async saveReferralRecord(referrerId: number, referredUserId: number): Promise<void> {
+        // Можно сохранить в отдельную коллекцию для аналитики
+        const referralRecord = {
+            referrerId,
+            referredUserId,
+            date: new Date(),
+            ipAddress: null, // Можно добавить при наличии
+            userAgent: null  // Можно добавить при наличии
+        };
+
+        // Сохраняем в отдельную коллекцию или в логи
+        console.log('Referral record:', referralRecord);
+    }
+
+    async addReferral(referrerId: number, referredUserId: number): Promise<{success: boolean, message: string, data?: any}> {
+        try {
+            // 1. Проверка на самореферал
+            if (referrerId === referredUserId) {
+                return { success: false, message: 'Self-referral is not allowed' };
+            }
+
+            // 2. Проверка существования пользователей
+            const [referrer, referredUser] = await Promise.all([
+                this.userModel.findOne({ telegramId: referrerId }),
+                this.userModel.findOne({ telegramId: referredUserId })
+            ]);
+
+            if (!referrer || !referredUser) {
+                return { success: false, message: 'User not found' };
+            }
+
+            // 3. Проверка, что реферал уже не был приглашен этим пользователем
+            const existingReferral = await this.checkExistingReferral(referrerId, referredUserId);
+            if (existingReferral) {
+                return { success: false, message: 'User already referred by you' };
+            }
+
+            // 4. Проверка, что реферал не приглашал других (анти-абуз)
+            const hasReferredOthers = await this.userModel.findOne({
+                'referrals.referredUsers': referredUserId
+            });
+
+            if (hasReferredOthers) {
+                return { success: false, message: 'User was already referred by someone else' };
+            }
+
+            // 5. ВАЖНО: Проверяем, что пользователь новый (не использовал бонус ранее)
+            if (referredUser.hasUsedReferralBonus) {
+                return { success: false, message: 'User has already used referral bonus' };
+            }
+
+            // 6. Проверяем, что пользователь новый (создан недавно)
+            const userAge = Date.now() - referredUser.createdAt.getTime();
+            const maxAgeForReferral = 24 * 60 * 60 * 1000; // 24 часа
+
+            if (userAge > maxAgeForReferral) {
+                return { success: false, message: 'User account is too old for referral bonus' };
+            }
+
+            // 7. Обновляем реферера
+            const updatedReferrer = await this.userModel.findOneAndUpdate(
+                { telegramId: referrerId },
+                {
+                    $inc: {
+                        'referrals.count': 1,
+                        'balance.freeQuota': 1,
+                        'referrals.earned': 1
+                    },
+                    $addToSet: {
+                        'referrals.referredUsers': referredUserId
+                    }
+                },
+                { new: true }
+            );
+
+            // 8. Даем бонус новому пользователю и помечаем, что бонус использован
+            await this.userModel.findOneAndUpdate(
+                { telegramId: referredUserId },
+                {
+                    $inc: { 'balance.freeQuota': 1 },
+                    $set: { hasUsedReferralBonus: true }
+                }
+            );
+
+            // 9. Сохраняем запись о реферале
+            await this.saveReferralRecord(referrerId, referredUserId);
+
+            return {
+                success: true,
+                message: 'Referral added successfully',
+                data: {
+                    referrerBonus: 1,
+                    referredUserBonus: 1,
+                    referrerNewBalance: updatedReferrer.balance.freeQuota
+                }
+            };
+
+        } catch (error) {
+            console.error('Error in addReferral:', error);
+            return { success: false, message: 'Internal server error' };
+        }
     }
 
     async hasAvailableQuota(telegramId: number): Promise<boolean> {
@@ -196,5 +291,42 @@ export class UserService {
             newThisWeek,
             newThisMonth
         };
+    }
+
+    async canUserReceiveReferral(userId: number): Promise<{canReceive: boolean, reason?: string}> {
+        try {
+            const user = await this.userModel.findOne({ telegramId: userId });
+
+            if (!user) {
+                return { canReceive: false, reason: 'User not found' };
+            }
+
+            // Проверяем, использовал ли уже бонус
+            if (user.hasUsedReferralBonus) {
+                return { canReceive: false, reason: 'User already used referral bonus' };
+            }
+
+            // Проверяем возраст аккаунта
+            const userAge = Date.now() - user.createdAt.getTime();
+            const maxAgeForReferral = 24 * 60 * 60 * 1000; // 24 часа
+
+            if (userAge > maxAgeForReferral) {
+                return { canReceive: false, reason: 'User account is too old' };
+            }
+
+            // Проверяем, не был ли уже приглашен
+            const wasReferred = await this.userModel.findOne({
+                'referrals.referredUsers': userId
+            });
+
+            if (wasReferred) {
+                return { canReceive: false, reason: 'User was already referred' };
+            }
+
+            return { canReceive: true };
+        } catch (error) {
+            console.error('Error in canUserReceiveReferral:', error);
+            return { canReceive: false, reason: 'Internal error' };
+        }
     }
 }

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Body, Param, Query } from '@nestjs/common';
+import { Controller, Get, Post, Put, Body, Param, Query, BadRequestException } from '@nestjs/common';
 import { UserService } from '../services/user.service';
 import { ICreateUser, IUpdateBalance } from '../interfaces/user.interface';
 
@@ -51,9 +51,22 @@ export class UserController {
         return { success };
     }
 
-    @Post(':telegramId/referral')
-    async addReferral(@Param('telegramId') telegramId: string) {
-        return await this.userService.addReferral(parseInt(telegramId));
+    // ИСПРАВЛЕННЫЙ МЕТОД - правильные параметры
+    @Post('referral/:referrerId/:referredUserId')
+    async addReferral(
+        @Param('referrerId') referrerId: string,
+        @Param('referredUserId') referredUserId: string
+    ) {
+        const result = await this.userService.addReferral(
+            parseInt(referrerId),
+            parseInt(referredUserId)
+        );
+
+        if (!result.success) {
+            throw new BadRequestException(result.message);
+        }
+
+        return result;
     }
 
     @Post(':telegramId/quota/free/add')

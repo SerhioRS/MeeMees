@@ -30,14 +30,20 @@ export class User extends Document {
     @Prop({
         type: {
             count: { type: Number, default: 0 },
-            earned: { type: Number, default: 0 }
+            earned: { type: Number, default: 0 },
+            referredUsers: [{ type: Number }]
         },
         default: {}
     })
     referrals: {
         count: number;
         earned: number;
+        referredUsers: number[];
     };
+
+    // ДОБАВЛЯЕМ НОВОЕ ПОЛЕ
+    @Prop({ default: false })
+    hasUsedReferralBonus: boolean;
 
     @Prop({ default: Date.now })
     createdAt: Date;
