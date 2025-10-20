@@ -24,7 +24,11 @@ export class UserService {
             balance: {
                 freeQuota: parseInt(process.env.FREE_QUOTA || '1'),
                 paidQuota: 0
-            }
+            },
+            utm: (userData as any).utm,
+            referredBy: (userData as any).referredBy,
+            referredByExpertCode: (userData as any).referredByExpertCode,
+            referredAt: (userData as any).referredAt
         });
 
         const savedUser = await newUser.save();
@@ -135,6 +139,31 @@ export class UserService {
         );
 
         return updatedUser ? updatedUser.toObject() as unknown as IUser : null;
+    }
+
+    /**
+     * Отметить, кем был приглашён пользователь. Блокируем самореферал.
+     */
+    async markReferredUser(newUserId: number, referrerId: number, expertCode?: string, utm?: any): Promise<IUser | null> {
+        if (!newUserId || !referrerId || newUserId === referrerId) {
+            return null;
+        }
+
+        const updated = await this.userModel.findOneAndUpdate(
+            { telegramId: newUserId, referredBy: { $exists: false } },
+            {
+                $set: {
+                    referredBy: referrerId,
+                    referredByExpertCode: expertCode,
+                    utm: utm || {},
+                    referredAt: new Date(),
+                    referralBonusClaimed: false
+                }
+            },
+            { new: true }
+        );
+
+        return updated ? (updated.toObject() as unknown as IUser) : null;
     }
 
     async hasAvailableQuota(telegramId: number): Promise<boolean> {

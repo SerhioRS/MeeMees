@@ -64,4 +64,19 @@ export class PaymentController {
 
         return { status: 'ok' };
     }
+
+    @Post('webhook/stars')
+    async telegramStarsWebhook(@Body() webhookData: any) {
+        const { order_id, status, telegram_payment_charge_id } = webhookData;
+        if (status === 'success') {
+            await this.paymentService.updatePaymentStatus(order_id, 'success', {
+                transactionHash: telegram_payment_charge_id
+            });
+        } else {
+            await this.paymentService.updatePaymentStatus(order_id, 'failed', {
+                errorMessage: 'Payment failed'
+            });
+        }
+        return { status: 'ok' };
+    }
 }
