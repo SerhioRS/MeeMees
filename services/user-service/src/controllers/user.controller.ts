@@ -56,6 +56,24 @@ export class UserController {
         return await this.userService.addReferral(parseInt(telegramId));
     }
 
+    @Post(':telegramId/referred-by')
+    async markReferredBy(
+        @Param('telegramId') telegramId: string,
+        @Body() body: { referrerId: number; expertCode?: string; utm?: any }
+    ) {
+        const tgId = parseInt(telegramId);
+        if (!body?.referrerId || body.referrerId === tgId) {
+            return { success: false };
+        }
+        const result = await this.userService.markReferredUser(
+            tgId,
+            body.referrerId,
+            body.expertCode,
+            body.utm
+        );
+        return { success: !!result };
+    }
+
     @Post(':telegramId/quota/free/add')
     async addFreeQuota(
         @Param('telegramId') telegramId: string,

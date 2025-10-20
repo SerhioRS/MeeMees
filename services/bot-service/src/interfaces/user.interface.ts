@@ -11,6 +11,15 @@ export interface IUser {
         count: number;
         earned: number;
     };
+    referredBy?: number;
+    referredByExpertCode?: string;
+    utm?: {
+        source?: string;
+        medium?: string;
+        campaign?: string;
+        term?: string;
+        content?: string;
+    };
     createdAt: Date;
     updatedAt: Date;
 }
@@ -20,6 +29,15 @@ export interface ICreateUser {
     username?: string;
     firstName?: string;
     lastName?: string;
+    referredBy?: number;
+    referredByExpertCode?: string;
+    utm?: {
+        source?: string;
+        medium?: string;
+        campaign?: string;
+        term?: string;
+        content?: string;
+    };
 }
 
 export interface IUpdateBalance {

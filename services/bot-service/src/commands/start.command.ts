@@ -36,6 +36,27 @@ export class StartCommand implements ICommandInterface  {
                 lastName: ctx.from!.last_name
             };
 
+            // Parse UTM and referral payloads
+            const startPayload: string | undefined = ctx.startPayload;
+            if (startPayload) {
+                if (startPayload.startsWith('ref_')) {
+                    const referrerId = parseInt(startPayload.replace('ref_', ''));
+                    if (referrerId && referrerId !== ctx.from!.id) {
+                        (userData as any).referredBy = referrerId;
+                    }
+                }
+                if (startPayload.startsWith('utm_')) {
+                    try {
+                        const encoded = startPayload.replace('utm_', '');
+                        const json = JSON.parse(Buffer.from(encoded, 'base64').toString('utf-8'));
+                        (userData as any).utm = json;
+                        if (json.expertCode) {
+                            (userData as any).referredByExpertCode = json.expertCode;
+                        }
+                    } catch {}
+                }
+            }
+
             const newUser: IUser = await this.userService.createUser(userData);
             return newUser;
 

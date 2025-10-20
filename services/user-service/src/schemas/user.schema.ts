@@ -44,6 +44,44 @@ export class User extends Document {
 
     @Prop({ default: Date.now })
     updatedAt: Date;
+
+    // Реферальная мета-информация и UTM
+    @Prop()
+    referredBy?: number; // telegramId реферера (пользователь)
+
+    @Prop()
+    referredByExpertCode?: string; // код эксперта
+
+    @Prop({
+        type: {
+            source: { type: String },
+            medium: { type: String },
+            campaign: { type: String },
+            term: { type: String },
+            content: { type: String }
+        },
+        default: {}
+    })
+    utm?: {
+        source?: string;
+        medium?: string;
+        campaign?: string;
+        term?: string;
+        content?: string;
+    };
+
+    @Prop({ default: false })
+    referralBonusClaimed?: boolean;
+
+    @Prop()
+    referredAt?: Date;
+
+    // Анти-абуз метки
+    @Prop({ default: false })
+    suspicious?: boolean;
+
+    @Prop({ default: false })
+    blocked?: boolean;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

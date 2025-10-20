@@ -38,6 +38,48 @@ export class Payment extends Document {
     @Prop({ default: 1 })
     quotaAmount: number;
 
+    @Prop({ type: String, enum: ['g1', 'g10', 'g100', 'g300'], required: false })
+    packageId?: string;
+
+    @Prop()
+    discountPercent?: number;
+
+    @Prop()
+    referrerId?: number;
+
+    @Prop()
+    expertCode?: string;
+
+    @Prop()
+    commissionPercent?: number;
+
+    @Prop()
+    commissionAmount?: number;
+
+    @Prop({ type: String, enum: ['pending', 'accrued', 'paid'], default: 'pending' })
+    commissionStatus?: string;
+
+    @Prop({ default: false })
+    isFirstPurchase?: boolean;
+
+    @Prop({
+        type: {
+            source: { type: String },
+            medium: { type: String },
+            campaign: { type: String },
+            term: { type: String },
+            content: { type: String }
+        },
+        default: {}
+    })
+    utm?: {
+        source?: string;
+        medium?: string;
+        campaign?: string;
+        term?: string;
+        content?: string;
+    };
+
     @Prop()
     completedAt?: Date;
 
